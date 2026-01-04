@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15 Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b2a3a">
+</head>
+<body>
+
+  <h1>15 Puzzle</h1>
+
+  <div id="info">
+    <span id="timer">00:00</span>
+    <button id="newGame">Novo jogo</button>
+  </div>
+
+  <div id="board"></div>
+
+  <!-- MODAL DE VITÓRIA -->
+  <div id="winModal" class="modal hidden">
+    <div class="modal-content">
+      <h2>🎉 Parabéns!</h2>
+      <p>Você resolveu o puzzle em <span id="finalTime"></span></p>
+      <button id="playAgain">Jogar novamente</button>
+    </div>
+  </div>
+
+  <!-- ÁUDIO -->
+  <audio id="moveSound" src="move.mp3" preload="auto"></audio>
+  <audio id="winSound" src="win.mp3" preload="auto"></audio>
+
+  <!-- BOTÃO INSTALAR APP SERÁ INSERIDO VIA JS -->
+  
+  <!-- SCRIPT -->
+  <script src="game.js"></script>
+
+</body>
+</html>
