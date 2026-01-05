@@ -7,60 +7,30 @@ const timerEl = document.getElementById("timer");
 const modal = document.getElementById("winModal");
 const finalTimeEl = document.getElementById("finalTime");
 const playAgainBtn = document.getElementById("playAgain");
+const moveSound = document.getElementById("moveSound");
 const winSound = document.getElementById("winSound");
-
-let deferredPrompt = null; // Para PWA install prompt
 
 // ==========================
 // Configurações
 // ==========================
 const size = 4;
+
+// ==========================
+// Estado
+// ==========================
 let tiles = [];
 let timer = null;
 let seconds = 0;
 let started = false;
-let isMoving = false; // 🔒 trava lógica para evitar múltiplos toques
 const tileElements = new Map();
 
 // ==========================
 // Eventos
 // ==========================
 newGameBtn.addEventListener("click", startGame);
-
-if (playAgainBtn) {
-  playAgainBtn.addEventListener("click", () => {
-    modal.classList.add("hidden");
-    startGame();
-  });
-}
-
-// ==========================
-// Detectar evento beforeinstallprompt (Android)
-// ==========================
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-
-  const installBtn = document.createElement("button");
-  installBtn.textContent = "Instalar App";
-  installBtn.id = "installBtn";
-  installBtn.style.marginLeft = "10px";
-  installBtn.style.padding = "6px 12px";
-  installBtn.style.background = "#fff";
-  installBtn.style.color = "#0b2a3a";
-  installBtn.style.border = "none";
-  installBtn.style.borderRadius = "4px";
-  installBtn.style.cursor = "pointer";
-
-  document.getElementById("info").appendChild(installBtn);
-
-  installBtn.addEventListener("click", async () => {
-    installBtn.remove();
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    console.log("Install result:", outcome);
-  });
+playAgainBtn?.addEventListener("click", () => {
+  modal.classList.add("hidden");
+  startGame();
 });
 
 // ==========================
@@ -69,14 +39,13 @@ window.addEventListener("beforeinstallprompt", (e) => {
 startGame();
 
 // ==========================
-// Funções do jogo
+// Jogo
 // ==========================
 function startGame() {
   stopTimer();
   seconds = 0;
   updateTimer();
   started = false;
-  isMoving = false;
 
   board.innerHTML = "";
   tileElements.clear();
@@ -87,26 +56,27 @@ function startGame() {
 }
 
 function solvedBoard() {
-  const arr = [];
-  for (let i = 1; i <= 15; i++) arr.push(i);
-  arr.push(null);
-  return arr;
+  return [...Array(15).keys()].map(i => i + 1).concat(null);
 }
 
+// ==========================
+// Renderização
+// ==========================
 function renderBoard() {
   tiles.forEach((value, index) => {
     if (value === null) return;
 
     let tile = tileElements.get(value);
+
     if (!tile) {
       tile = document.createElement("div");
       tile.className = "tile";
       tile.textContent = value;
+      tile.dataset.value = value;
 
-      // ✅ EVENTO CORRETO PARA MOBILE + DESKTOP
-      tile.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        moveTile(index);
+      tile.addEventListener("click", () => {
+        const currentIndex = tiles.indexOf(value);
+        moveTile(currentIndex);
       });
 
       board.appendChild(tile);
@@ -119,15 +89,12 @@ function renderBoard() {
   });
 }
 
+// ==========================
+// Movimento
+// ==========================
 function moveTile(index) {
-  if (isMoving) return;
-  isMoving = true;
-
   const emptyIndex = tiles.indexOf(null);
-  if (!isAdjacent(index, emptyIndex)) {
-    isMoving = false;
-    return;
-  }
+  if (!isAdjacent(index, emptyIndex)) return;
 
   if (!started) {
     started = true;
@@ -135,23 +102,20 @@ function moveTile(index) {
   }
 
   [tiles[index], tiles[emptyIndex]] = [tiles[emptyIndex], tiles[index]];
+
+  if (moveSound) {
+    moveSound.currentTime = 0;
+    moveSound.play().catch(() => {});
+  }
+
   renderBoard();
 
   if (checkWin()) {
     stopTimer();
     finalTimeEl.textContent = timerEl.textContent;
     modal.classList.remove("hidden");
-
-    if (winSound) {
-      winSound.currentTime = 0;
-      winSound.play().catch(() => {});
-    }
+    winSound?.play().catch(() => {});
   }
-
-  // 🔓 libera após repaint (evita travamento)
-  setTimeout(() => {
-    isMoving = false;
-  }, 100);
 }
 
 function isAdjacent(i1, i2) {
@@ -163,34 +127,34 @@ function isAdjacent(i1, i2) {
 }
 
 function checkWin() {
-  for (let i = 0; i < 15; i++) {
-    if (tiles[i] !== i + 1) return false;
-  }
-  return tiles[15] === null;
-}
-
-function shuffleSolvable(moves) {
-  for (let i = 0; i < moves; i++) {
-    const emptyIndex = tiles.indexOf(null);
-    const neighbors = getNeighbors(emptyIndex);
-    const move = neighbors[Math.floor(Math.random() * neighbors.length)];
-    [tiles[emptyIndex], tiles[move]] = [tiles[move], tiles[emptyIndex]];
-  }
-}
-
-function getNeighbors(index) {
-  const neighbors = [];
-  const x = index % size;
-  const y = Math.floor(index / size);
-  if (x > 0) neighbors.push(index - 1);
-  if (x < size - 1) neighbors.push(index + 1);
-  if (y > 0) neighbors.push(index - size);
-  if (y < size - 1) neighbors.push(index + size);
-  return neighbors;
+  return tiles.slice(0, 15).every((v, i) => v === i + 1);
 }
 
 // ==========================
-// Cronômetro
+// Embaralhamento
+// ==========================
+function shuffleSolvable(moves) {
+  for (let i = 0; i < moves; i++) {
+    const empty = tiles.indexOf(null);
+    const neighbors = getNeighbors(empty);
+    const move = neighbors[Math.floor(Math.random() * neighbors.length)];
+    [tiles[empty], tiles[move]] = [tiles[move], tiles[empty]];
+  }
+}
+
+function getNeighbors(i) {
+  const n = [];
+  const x = i % size;
+  const y = Math.floor(i / size);
+  if (x > 0) n.push(i - 1);
+  if (x < size - 1) n.push(i + 1);
+  if (y > 0) n.push(i - size);
+  if (y < size - 1) n.push(i + size);
+  return n;
+}
+
+// ==========================
+// Timer
 // ==========================
 function startTimer() {
   if (timer) return;
@@ -206,27 +170,6 @@ function stopTimer() {
 }
 
 function updateTimer() {
-  const min = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const sec = String(seconds % 60).padStart(2, "0");
-  timerEl.textContent = `${min}:${sec}`;
+  timerEl.textContent =
+    `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
-
-// ==========================
-// Libera áudio em mobile
-// ==========================
-function unlockAudio() {
-  const moveSound = document.getElementById("moveSound");
-  [moveSound, winSound].forEach((sound) => {
-    if (!sound) return;
-    sound.muted = false;
-    sound.volume = 0.6;
-    sound.play()
-      .then(() => {
-        sound.pause();
-        sound.currentTime = 0;
-      })
-      .catch(() => {});
-  });
-}
-
-document.body.addEventListener("pointerdown", unlockAudio, { once: true });
