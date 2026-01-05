@@ -19,6 +19,7 @@ let tiles = [];
 let timer = null;
 let seconds = 0;
 let started = false;
+let isMoving = false; // 🔒 trava lógica para evitar múltiplos toques
 const tileElements = new Map();
 
 // ==========================
@@ -34,7 +35,7 @@ if (playAgainBtn) {
 }
 
 // ==========================
-// Detectar evento beforeinstallprompt
+// Detectar evento beforeinstallprompt (Android)
 // ==========================
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -58,7 +59,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     deferredPrompt = null;
-    console.log("Install result: ", outcome);
+    console.log("Install result:", outcome);
   });
 });
 
@@ -75,6 +76,7 @@ function startGame() {
   seconds = 0;
   updateTimer();
   started = false;
+  isMoving = false;
 
   board.innerHTML = "";
   tileElements.clear();
@@ -100,7 +102,13 @@ function renderBoard() {
       tile = document.createElement("div");
       tile.className = "tile";
       tile.textContent = value;
-      tile.addEventListener("click", () => moveTile(index));
+
+      // ✅ EVENTO CORRETO PARA MOBILE + DESKTOP
+      tile.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        moveTile(index);
+      });
+
       board.appendChild(tile);
       tileElements.set(value, tile);
     }
@@ -112,8 +120,14 @@ function renderBoard() {
 }
 
 function moveTile(index) {
+  if (isMoving) return;
+  isMoving = true;
+
   const emptyIndex = tiles.indexOf(null);
-  if (!isAdjacent(index, emptyIndex)) return;
+  if (!isAdjacent(index, emptyIndex)) {
+    isMoving = false;
+    return;
+  }
 
   if (!started) {
     started = true;
@@ -133,6 +147,11 @@ function moveTile(index) {
       winSound.play().catch(() => {});
     }
   }
+
+  // 🔓 libera após repaint (evita travamento)
+  setTimeout(() => {
+    isMoving = false;
+  }, 100);
 }
 
 function isAdjacent(i1, i2) {
@@ -144,7 +163,9 @@ function isAdjacent(i1, i2) {
 }
 
 function checkWin() {
-  for (let i = 0; i < 15; i++) if (tiles[i] !== i + 1) return false;
+  for (let i = 0; i < 15; i++) {
+    if (tiles[i] !== i + 1) return false;
+  }
   return tiles[15] === null;
 }
 
@@ -152,8 +173,7 @@ function shuffleSolvable(moves) {
   for (let i = 0; i < moves; i++) {
     const emptyIndex = tiles.indexOf(null);
     const neighbors = getNeighbors(emptyIndex);
-    const move =
-      neighbors[Math.floor(Math.random() * neighbors.length)];
+    const move = neighbors[Math.floor(Math.random() * neighbors.length)];
     [tiles[emptyIndex], tiles[move]] = [tiles[move], tiles[emptyIndex]];
   }
 }
@@ -200,11 +220,13 @@ function unlockAudio() {
     if (!sound) return;
     sound.muted = false;
     sound.volume = 0.6;
-    sound.play().then(() => {
-      sound.pause();
-      sound.currentTime = 0;
-    }).catch(() => {});
+    sound.play()
+      .then(() => {
+        sound.pause();
+        sound.currentTime = 0;
+      })
+      .catch(() => {});
   });
 }
 
-document.body.addEventListener("click", unlockAudio, { once: true });
+document.body.addEventListener("pointerdown", unlockAudio, { once: true });

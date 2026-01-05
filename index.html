@@ -3,11 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>15 Puzzle</title>
-  <link rel="stylesheet" href="style.css" />
+
+  <!-- iOS PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="15 Puzzle">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <!-- PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0b2a3a">
+
+  <title>15 Puzzle</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
 
   <h1>15 Puzzle</h1>
@@ -32,8 +42,6 @@
   <audio id="moveSound" src="move.mp3" preload="auto"></audio>
   <audio id="winSound" src="win.mp3" preload="auto"></audio>
 
-  <!-- BOTÃO INSTALAR APP SERÁ INSERIDO VIA JS -->
-  
   <!-- SCRIPT -->
   <script src="game.js"></script>
 
